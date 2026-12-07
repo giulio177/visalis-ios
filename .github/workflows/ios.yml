@@ -1,0 +1,107 @@
+name: iOS build
+
+# Builds an unsigned .ipa on a macOS runner. AltStore / SideStore sign it on install
+# with the user's own Apple ID, so no Apple Developer account or certificate is needed.
+#
+# - push to main: release and development builds from the same commit, uploaded as workflow artifacts
+# - pull request: release build, uploaded as a workflow artifact
+# - tag vX.Y.Z: release build published as a GitHub release, plus the AltStore source
+# - manual run: choose release or development (Expo dev client, loads JS from `npx expo start`)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Build variant
+        type: choice
+        options: [release, development]
+        default: release
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON((github.event_name == 'push' && github.ref == 'refs/heads/main') && '["release","development"]' || format('["{0}"]', inputs.variant || 'release')) }}
+    env:
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check types and lint
+        run: |
+          npx tsc --noEmit
+          npx expo lint
+
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "APP_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          fi
+          echo "APP_BUILD=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "APP_COMMIT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build
+        run: |
+          if [ "$VARIANT" = development ]; then CONFIG=Debug; else CONFIG=Release; fi
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/Visalis.xcworkspace \
+            -scheme Visalis \
+            -configuration "$CONFIG" \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" \
+            build | tail -n 80
+          mkdir -p Payload
+          cp -R "build/Build/Products/${CONFIG}-iphoneos/Visalis.app" Payload/
+          SUFFIX=$([ "$VARIANT" = development ] && echo "-dev" || echo "")
+          IPA="Visalis${SUFFIX}.ipa"
+          zip -qry "$IPA" Payload
+          echo "IPA=$IPA" >> "$GITHUB_ENV"
+          ls -lh "$IPA"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Visalis-${{ env.VARIANT }}-${{ env.APP_VERSION }}-${{ github.run_number }}
+          path: ${{ env.IPA }}
+          retention-days: 30
+
+      - name: AltStore source
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/altstore-source.mjs "$IPA" > altstore-source.json
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$IPA" altstore-source.json \
+            --title "Visalis iOS $APP_VERSION" --generate-notes
