@@ -91,6 +91,29 @@ jobs:
               rm -rf "$fw"
             fi
           done
+          # Verify no embedded binary references a missing @rpath framework.
+          python3 - <<'PY'
+          import os, re, sys
+          app = "Payload/Visalis.app"
+          fw_dir = os.path.join(app, "Frameworks")
+          present = {d for d in os.listdir(fw_dir) if d.endswith(".framework")} if os.path.isdir(fw_dir) else set()
+          binaries = [os.path.join(app, "Visalis")]
+          for fw in present:
+              b = os.path.join(fw_dir, fw, fw[:-len(".framework")])
+              if os.path.isfile(b):
+                  binaries.append(b)
+          missing_any = False
+          for b in binaries:
+              data = open(b, "rb").read()
+              refs = sorted({m.decode() for m in re.findall(rb"@rpath/([A-Za-z0-9_.-]+\.framework)/", data)})
+              missing = [r for r in refs if r not in present]
+              if missing:
+                  print(f"ERROR: {b} references missing frameworks: {missing}", file=sys.stderr)
+                  missing_any = True
+          if missing_any:
+              sys.exit(1)
+          print(f"Verified {len(binaries)} binaries against {len(present)} embedded frameworks: OK")
+          PY
           SUFFIX=$([ "$VARIANT" = development ] && echo "-dev" || echo "")
           IPA="Visalis${SUFFIX}.ipa"
           zip -qry "$IPA" Payload
