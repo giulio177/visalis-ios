@@ -51,11 +51,10 @@ final class VisalisPlayerView: ExpoView, VisalisPlayerBackendDelegate {
   }
 
   private func makeBackend(for engine: String) -> VisalisPlayerBackend {
-    #if canImport(Libmpv)
-    if engine != "avplayer" {
-      return MPVPlayerBackend()
+    VisalisMPVRegistry.ensureRegistered()
+    if engine != "avplayer", let mpv = VisalisMPVRegistry.makeBackend?() {
+      return mpv
     }
-    #endif
     return AVPlayerBackend()
   }
 
@@ -195,13 +194,12 @@ final class VisalisPlayerView: ExpoView, VisalisPlayerBackendDelegate {
 
   func backend(_ backend: VisalisPlayerBackend, didFail message: String) {
     // If AVPlayer fails (e.g. MKV/HEVC/DTS container), automatically fall back to MPVKit if available.
-    #if canImport(Libmpv)
-    if backend.engineName == "avplayer" && !currentUrl.isEmpty {
+    VisalisMPVRegistry.ensureRegistered()
+    if backend.engineName == "avplayer" && !currentUrl.isEmpty && VisalisMPVRegistry.makeBackend != nil {
       preferredEngine = "mpv"
       switchToBackend(engine: "mpv", url: currentUrl, startAt: lastPosition, startPip: false)
       return
     }
-    #endif
     onError(["message": message])
   }
 
@@ -282,12 +280,13 @@ public class VisalisPlayerModule: Module {
   public func definition() -> ModuleDefinition {
     Name("VisalisPlayer")
 
+    OnCreate {
+      VisalisMPVRegistry.ensureRegistered()
+    }
+
     Function("supportsMpv") { () -> Bool in
-      #if canImport(Libmpv)
-      return true
-      #else
-      return false
-      #endif
+      VisalisMPVRegistry.ensureRegistered()
+      return VisalisMPVRegistry.makeBackend != nil
     }
 
     View(VisalisPlayerView.self) {

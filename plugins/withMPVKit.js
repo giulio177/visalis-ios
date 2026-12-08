@@ -1,24 +1,49 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const { withXcodeProject } = require('@expo/config-plugins');
 
 const REPO_URL = 'https://github.com/mpvkit/MPVKit.git';
 const MIN_VERSION = '1.0.0';
 const PRODUCT_NAME = 'MPVKit';
+const MPV_SOURCE_FILES = ['VisalisMetalLayer.swift', 'MPVPlayerBackend.swift'];
 
 /**
- * Links the MPVKit Swift Package directly into the main iOS app target's Frameworks build phase.
- * Static pod targets (VisalisNative) compile against MPVKit via `spm_dependency`, but static
- * libraries do not embed transitive C binary targets (FFmpeg/libass/MoltenVK); linking MPVKit on
- * the app target lets Xcode link every transitive XCFramework and system library cleanly.
+ * Links the MPVKit Swift Package directly (and ONLY once) into the main Visalis iOS app target
+ * and compiles the MPV backend Swift files directly inside the app target.
+ * Keeping MPVKit off the static VisalisNative pod prevents duplicate symbol errors from
+ * static library merging while giving the app full access to all transitive FFmpeg/MoltenVK/libass libraries.
  */
 module.exports = function withMPVKit(config) {
   return withXcodeProject(config, (mod) => {
     const project = mod.modResults;
     const objects = project.hash.project.objects;
+    const projectRoot = mod.modRequest.projectRoot;
+    const platformRoot = mod.modRequest.platformProjectRoot;
+    const projectName = mod.modRequest.projectName || 'Visalis';
 
+    // 1. Copy MPV Swift files into ios/<projectName>/ and add them to the main target's Sources build phase.
+    const srcDir = path.join(projectRoot, 'modules', 'visalis-native', 'mpv-sources');
+    const dstDir = path.join(platformRoot, projectName);
+    fs.mkdirSync(dstDir, { recursive: true });
+
+    const targetUuid = project.getFirstTarget().uuid;
+    const mainGroupKey = project.findPBXGroupKey({ name: projectName });
+
+    for (const fileName of MPV_SOURCE_FILES) {
+      const srcPath = path.join(srcDir, fileName);
+      const dstPath = path.join(dstDir, fileName);
+      fs.copyFileSync(srcPath, dstPath);
+
+      const relPath = `${projectName}/${fileName}`;
+      if (!project.hasFile(relPath)) {
+        project.addSourceFile(relPath, { target: targetUuid }, mainGroupKey);
+      }
+    }
+
+    // 2. Add XCRemoteSwiftPackageReference for MPVKit
     objects.XCRemoteSwiftPackageReference = objects.XCRemoteSwiftPackageReference || {};
     objects.XCSwiftPackageProductDependency = objects.XCSwiftPackageProductDependency || {};
 
-    // 1. Add XCRemoteSwiftPackageReference for MPVKit
     let pkgRefUuid = Object.keys(objects.XCRemoteSwiftPackageReference).find(
       (k) => !k.endsWith('_comment') && objects.XCRemoteSwiftPackageReference[k].repositoryURL === `"${REPO_URL}"`,
     );
@@ -36,7 +61,6 @@ module.exports = function withMPVKit(config) {
       objects.XCRemoteSwiftPackageReference[`${pkgRefUuid}_comment`] = `XCRemoteSwiftPackageReference "${PRODUCT_NAME}"`;
     }
 
-    // Attach packageReferences to PBXProject root object
     const rootProjectUuid = project.getFirstProject().uuid;
     const rootProject = objects.PBXProject[rootProjectUuid];
     rootProject.packageReferences = rootProject.packageReferences || [];
@@ -47,7 +71,7 @@ module.exports = function withMPVKit(config) {
       });
     }
 
-    // 2. Add XCSwiftPackageProductDependency for MPVKit
+    // 3. Add XCSwiftPackageProductDependency for MPVKit
     let productDepUuid = Object.keys(objects.XCSwiftPackageProductDependency).find(
       (k) => !k.endsWith('_comment') && objects.XCSwiftPackageProductDependency[k].productName === PRODUCT_NAME,
     );
@@ -63,8 +87,7 @@ module.exports = function withMPVKit(config) {
       objects.XCSwiftPackageProductDependency[`${productDepUuid}_comment`] = PRODUCT_NAME;
     }
 
-    // 3. Attach packageProductDependencies and PBXFrameworksBuildPhase entry to main app target
-    const targetUuid = project.getFirstTarget().uuid;
+    // 4. Attach packageProductDependencies and PBXFrameworksBuildPhase entry to main app target
     const nativeTarget = objects.PBXNativeTarget[targetUuid];
     nativeTarget.packageProductDependencies = nativeTarget.packageProductDependencies || [];
     if (!nativeTarget.packageProductDependencies.some((dep) => dep.value === productDepUuid)) {

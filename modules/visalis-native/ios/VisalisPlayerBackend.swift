@@ -1,15 +1,24 @@
 import Foundation
 import UIKit
 
-struct VisalisTrackInfo {
-  let id: Int
-  let title: String
-  let language: String
-  let codec: String
-  let selected: Bool
-  let external: Bool
+public struct VisalisTrackInfo {
+  public let id: Int
+  public let title: String
+  public let language: String
+  public let codec: String
+  public let selected: Bool
+  public let external: Bool
 
-  func toDictionary() -> [String: Any] {
+  public init(id: Int, title: String, language: String, codec: String, selected: Bool, external: Bool) {
+    self.id = id
+    self.title = title
+    self.language = language
+    self.codec = codec
+    self.selected = selected
+    self.external = external
+  }
+
+  public func toDictionary() -> [String: Any] {
     [
       "id": id,
       "title": title,
@@ -21,18 +30,40 @@ struct VisalisTrackInfo {
   }
 }
 
-struct VisalisPlayerStatus {
-  let position: Double
-  let duration: Double
-  let bufferedPosition: Double
-  let isPlaying: Bool
-  let isBuffering: Bool
-  let isPipPossible: Bool
-  let isPipActive: Bool
-  let isHdr: Bool
-  let activeEngine: String
+public struct VisalisPlayerStatus {
+  public let position: Double
+  public let duration: Double
+  public let bufferedPosition: Double
+  public let isPlaying: Bool
+  public let isBuffering: Bool
+  public let isPipPossible: Bool
+  public let isPipActive: Bool
+  public let isHdr: Bool
+  public let activeEngine: String
 
-  func toDictionary() -> [String: Any] {
+  public init(
+    position: Double,
+    duration: Double,
+    bufferedPosition: Double,
+    isPlaying: Bool,
+    isBuffering: Bool,
+    isPipPossible: Bool,
+    isPipActive: Bool,
+    isHdr: Bool,
+    activeEngine: String
+  ) {
+    self.position = position
+    self.duration = duration
+    self.bufferedPosition = bufferedPosition
+    self.isPlaying = isPlaying
+    self.isBuffering = isBuffering
+    self.isPipPossible = isPipPossible
+    self.isPipActive = isPipActive
+    self.isHdr = isHdr
+    self.activeEngine = activeEngine
+  }
+
+  public func toDictionary() -> [String: Any] {
     [
       "position": position,
       "duration": duration,
@@ -47,7 +78,7 @@ struct VisalisPlayerStatus {
   }
 }
 
-protocol VisalisPlayerBackendDelegate: AnyObject {
+public protocol VisalisPlayerBackendDelegate: AnyObject {
   func backend(_ backend: VisalisPlayerBackend, didUpdateStatus status: VisalisPlayerStatus)
   func backend(
     _ backend: VisalisPlayerBackend,
@@ -60,7 +91,7 @@ protocol VisalisPlayerBackendDelegate: AnyObject {
   func backend(_ backend: VisalisPlayerBackend, didFail message: String)
 }
 
-protocol VisalisPlayerBackend: AnyObject {
+public protocol VisalisPlayerBackend: AnyObject {
   var engineName: String { get }
   var delegate: VisalisPlayerBackendDelegate? { get set }
 
@@ -78,4 +109,16 @@ protocol VisalisPlayerBackend: AnyObject {
   func setSubtitleDelay(_ seconds: Double)
   func togglePictureInPicture() -> Bool
   func teardown()
+}
+
+/// Bridge registry allowing the main app target (which links MPVKit once) to register the MPV backend.
+public final class VisalisMPVRegistry {
+  public static var makeBackend: (() -> VisalisPlayerBackend)?
+
+  public static func ensureRegistered() {
+    if makeBackend != nil { return }
+    if let cls = NSClassFromString("VisalisMPVBootstrap") as? NSObject.Type {
+      _ = cls.perform(NSSelectorFromString("register"))
+    }
+  }
 }

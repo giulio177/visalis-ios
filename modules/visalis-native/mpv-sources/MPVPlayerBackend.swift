@@ -1,8 +1,16 @@
 import Foundation
 import UIKit
+import VisalisNative
 
 #if canImport(Libmpv)
 import Libmpv
+
+@objc(VisalisMPVBootstrap)
+public final class VisalisMPVBootstrap: NSObject {
+  @objc public static func register() {
+    VisalisMPVRegistry.makeBackend = { MPVPlayerBackend() }
+  }
+}
 
 /// Full-codec hardware-accelerated video backend built on MPVKit (libmpv + FFmpeg + VideoToolbox + libass + MoltenVK).
 final class MPVPlayerBackend: VisalisPlayerBackend {
