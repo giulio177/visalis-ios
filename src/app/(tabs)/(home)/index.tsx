@@ -30,7 +30,7 @@ export default function HomeTabScreen() {
     );
   }
 
-  return <JellyfinWebView initialHash="#!/home.html" />;
+  return <JellyfinWebView />;
 }
 
 const styles = StyleSheet.create({

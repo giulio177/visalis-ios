@@ -30,7 +30,7 @@ export default function SearchTabScreen() {
 
   // Online: loads jellyfin-web search directly so Jellyfin Enhanced / Seerr search works natively.
   if (!unreachable) {
-    return <JellyfinWebView initialHash="#!/search.html" />;
+    return <JellyfinWebView initialHash="#/search.html" />;
   }
 
   return (

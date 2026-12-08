@@ -82,7 +82,11 @@ type HudToast = {
 };
 
 export default function PlayerScreen() {
-  const { itemId: initialItemId, offline } = useLocalSearchParams<{ itemId: string; offline?: string }>();
+  const { itemId: initialItemId, offline, startTicks } = useLocalSearchParams<{
+    itemId: string;
+    offline?: string;
+    startTicks?: string;
+  }>();
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -304,11 +308,14 @@ export default function PlayerScreen() {
         setPipUrl(hlsUrl);
         setIsLocalFile(false);
 
-        const startTicks = item.UserData?.PlaybackPositionTicks ?? 0;
-        setStartPosSec(startTicks / TICKS_PER_SECOND);
+        const requestedTicks = !overrideItemId && startTicks ? Number(startTicks) : NaN;
+        const resolvedStartTicks = Number.isFinite(requestedTicks)
+          ? requestedTicks
+          : (item.UserData?.PlaybackPositionTicks ?? 0);
+        setStartPosSec(resolvedStartTicks / TICKS_PER_SECOND);
         setSourceUrl(directUrl);
 
-        jellyfin.reportStart(serverUrl, deviceId, token, item.Id, primary?.Id ?? item.Id, startTicks);
+        jellyfin.reportStart(serverUrl, deviceId, token, item.Id, primary?.Id ?? item.Id, resolvedStartTicks);
 
         // Fetch next episode for TV shows.
         if (item.Type === 'Episode' && item.SeriesId) {
@@ -338,7 +345,7 @@ export default function PlayerScreen() {
     return () => {
       active = false;
     };
-  }, [activeItemId, offline, serverUrl, deviceId, token, user, downloads, t]);
+  }, [activeItemId, overrideItemId, startTicks, offline, serverUrl, deviceId, token, user, downloads, t]);
 
   const flushPlaybackProgress = useCallback(
     (forcePlayed = false) => {

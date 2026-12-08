@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { useAuth } from '@/lib/auth';
@@ -9,11 +9,11 @@ import { colors, useAccent } from '@/lib/theme';
 import { buildPreloadBridgeScript, type WebBridgeMessage } from '@/lib/webBridge';
 
 type Props = {
-  /** Initial Jellyfin hash route, e.g. `#!/home.html` or `#!/search.html`. */
+  /** Optional Jellyfin hash route, e.g. `#/search.html`. Omit for Home so Jellyfin routes cleanly on all versions. */
   initialHash?: string;
 };
 
-export function JellyfinWebView({ initialHash = '#!/home.html' }: Props) {
+export function JellyfinWebView({ initialHash = '' }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { accent } = useAccent();
@@ -47,11 +47,19 @@ export function JellyfinWebView({ initialHash = '#!/home.html' }: Props) {
       if (msg.type === 'download' && msg.itemId) {
         router.push({ pathname: '/download-sheet', params: { itemId: msg.itemId } });
       } else if (msg.type === 'play' && msg.itemId) {
-        router.push({ pathname: '/player', params: { itemId: msg.itemId } });
+        router.push({
+          pathname: '/player',
+          params: {
+            itemId: msg.itemId,
+            ...(msg.startPositionTicks !== undefined ? { startTicks: String(msg.startPositionTicks) } : {}),
+          },
+        });
       } else if (msg.type === 'openDownloads') {
         router.push('/downloads-modal');
       } else if (msg.type === 'openSettings') {
         router.push('/settings-modal');
+      } else if (msg.type === 'openUrl' && msg.url) {
+        Linking.openURL(msg.url).catch(() => undefined);
       }
     } catch {
       // Ignore unrelated postMessage payloads from jellyfin-web or plugins.
