@@ -1,6 +1,6 @@
 import Foundation
 import UIKit
-import VisalisNative
+internal import VisalisNative
 
 #if canImport(Libmpv)
 import Libmpv
