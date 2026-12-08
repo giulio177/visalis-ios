@@ -82,6 +82,15 @@ jobs:
             build | tail -n 80
           mkdir -p Payload
           cp -R "build/Build/Products/${CONFIG}-iphoneos/Visalis.app" Payload/
+          # MPVKit static XCFrameworks embed unused 33 KB stub .frameworks with MinimumOSVersion=100.0
+          # (all code is statically linked into Visalis); remove them so iOS installd / SideStore accepts the IPA.
+          for fw in Payload/Visalis.app/Frameworks/*.framework; do
+            plist="$fw/Info.plist"
+            if [ -f "$plist" ] && /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$plist" 2>/dev/null | grep -q '^100\.0$'; then
+              echo "Stripping unused MPVKit stub framework: $(basename "$fw")"
+              rm -rf "$fw"
+            fi
+          done
           SUFFIX=$([ "$VARIANT" = development ] && echo "-dev" || echo "")
           IPA="Visalis${SUFFIX}.ipa"
           zip -qry "$IPA" Payload
