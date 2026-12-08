@@ -1,8 +1,7 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OfflineCatalogWebView } from '@/components/OfflineCatalogWebView';
 import { Symbol } from '@/components/Symbol';
@@ -158,7 +157,7 @@ export function DownloadsScreen({ showClose }: { showClose?: boolean }) {
                   <GlassCard>
                     <View style={styles.nativeRow}>
                       {poster?.exists ? (
-                        <Image source={{ uri: poster.uri }} style={styles.poster} contentFit="cover" />
+                        <Image source={{ uri: poster.uri }} style={styles.poster} resizeMode="cover" />
                       ) : (
                         <View style={[styles.poster, styles.posterFallback]}>
                           <Symbol name="film" size={20} color={colors.textTertiary} />

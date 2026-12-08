@@ -30,12 +30,6 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-localization",
-      [
-        "expo-image",
-        {
-          "disableLibdav1d": true
-        }
-      ],
       "expo-screen-orientation",
       [
         "expo-splash-screen",
