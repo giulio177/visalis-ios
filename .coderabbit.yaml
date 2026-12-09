@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+tone_instructions: "Be concise, direct, and technical. Focus on bugs, memory leaks, native iOS/Swift safety, and regressions. Do not use emojis."
+early_access: false
+
+reviews:
+  profile: "chill"
+  high_level_summary: true
+  collapse_walkthrough: true
+  changed_files_summary: true
+  sequence_diagrams: true
+  poem: false
+  in_progress_fortune: false
+  enable_prompt_for_ai_agents: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!package-lock.json"
+    - "!assets/**"
+  path_instructions:
+    - path: "src/**/*.{ts,tsx}"
+      instructions: >-
+        Check React Native and Expo Router lifecycle issues, Zustand state
+        subscriptions, SQLite and FileSystem error handling, WebView NativeShell
+        bridge escaping/security, and strict TypeScript types.
+    - path: "modules/visalis-native/**/*.swift"
+      instructions: >-
+        Check Swift concurrency and main-thread UI safety, memory management
+        (retain cycles and weak references), background URLSession lifecycle,
+        AVPlayer/MPVKit resource cleanup, and iOS compatibility without private APIs.
+    - path: "plugins/**/*.js"
+      instructions: >-
+        Verify Expo config plugin idempotency and safe CocoaPods or Xcode project
+        modifications.
+    - path: ".github/workflows/*.yml"
+      instructions: >-
+        Check macOS Xcode build flags, artifact handling, and unsigned IPA or
+        AltStore packaging steps.
+  tools:
+    eslint:
+      enabled: true
+    swiftlint:
+      enabled: true
+    actionlint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    yamllint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    github-checks:
+      enabled: true
+
+chat:
+  auto_reply: true
+  art: false
+
+knowledge_base:
+  learnings:
+    scope: "local"
